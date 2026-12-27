@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>心算练习</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffcb1f,#1b1608);--ink:light-dark(#17130a,#fff3cc);--key:light-dark(#fff,#322a14);--pick:light-dark(#17130a,#ffcb1f);--onpick:light-dark(#ffcb1f,#17130a);--bad:light-dark(#b3200e,#ff8a75);--line:light-dark(#17130a33,#fff3cc33)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:480px;min-height:100%;margin:auto;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+h1{font-size:44px;line-height:1.1;margin:12px 0 4px;font-weight:800}
+h2{font-size:16px;margin:24px 0 8px}p{margin:0}
+button{font:inherit;color:inherit;background:var(--key);border:0;border-radius:14px;min-height:48px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#mode button{padding:0 2px}
+#clock{font-size:36px;font-weight:800;line-height:80px;height:80px}
+.panic{--bg:#b81f0d;--ink:#fff;--key:#8a1306;--pick:#fff;--onpick:#b81f0d;--bad:#ffe28a;--line:#ffffff44}
+.panic #clock{font-size:76px;animation:beat 1s infinite}
+@keyframes beat{0%{transform:scale(1.18)}35%{transform:scale(1)}}
+button:disabled{opacity:.35}
+button:active{transform:scale(.97)}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.ops button{font-size:32px;font-weight:700;min-height:72px}
+button[aria-pressed=true],.go{background:var(--pick);color:var(--onpick);font-weight:700}
+.lv{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;text-align:center;font-size:20px}.lv button{font-size:26px;font-weight:700}#eg{margin:10px 0 4px;font-weight:700}
+.go{width:100%;font-size:20px;min-height:60px;margin-top:12px}
+.end{margin-top:auto;padding-top:24px}
+#play{height:100%}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top button{padding:0 16px;min-height:44px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:12px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--ink)}
+.q{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:160px}
+#ask{font-size:clamp(44px,15vw,72px);font-weight:800;line-height:1.1;white-space:nowrap}
+#ans{font-size:52px;font-weight:700;line-height:1.2;min-width:120px;min-height:66px;border-bottom:4px solid var(--ink);margin-top:10px}
+#msg{min-height:28px;margin-top:8px;font-weight:700}
+.bad{color:var(--bad)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pad button{font-size:28px;font-weight:600;min-height:clamp(50px,8.6vh,68px)}
+.pad .t{font-size:18px}
+#score{font-size:80px;font-weight:800;line-height:1}
+.op{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:4px 0}
+.op b{font-size:22px}.op .bar{margin:0;height:12px;border-radius:6px}
+ul{list-style:none;padding:0;margin:0}li{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<main id="home">
+<h1>心算练习</h1><p>加减乘除，结果都是整数，没有负数。</p>
+<h2>运算（可多选）</h2><div class="row ops" id="ops"></div>
+<h2>模式</h2><div class="row" id="mode"></div>
+<section id="maxbox"><h2>数字范围（多少以内）</h2><div class="row" id="max"></div></section>
+<section id="lvbox"><h2>从第几级开始</h2><div class="lv"><button id="lvd" aria-label="降低一级">−</button><strong id="lvn"></strong><button id="lvu" aria-label="提高一级">+</button></div>
+<p id="eg"></p><p id="rule"></p></section>
+<div class="end"><p id="best"></p><button class="go" id="start">开始</button></div>
+</main>
+<main id="play" hidden>
+<div class="top"><button id="quit">结束</button><strong id="stat"></strong><button id="snd"></button></div>
+<div class="bar"><i id="prog"></i></div>
+<div class="q"><div id="clock"></div><div id="ask"></div><div id="ans"></div><div id="msg" role="status"></div></div>
+<div class="pad" id="pad"></div>
+</main>
+<main id="done" hidden>
+<h1 id="title"></h1><div id="score"></div><p id="sum"></p>
+<section id="opbox"><h2>各运算正确率和平均用时</h2><div id="per"></div></section>
+<section id="wrongbox"><h2>答错的题</h2><ul id="wrong"></ul></section>
+<div class="end"><button class="go" id="redo">只练错题</button><button class="go" id="again">再来一次</button><button id="back" style="width:100%;margin-top:8px">返回设置</button></div>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i), OPS=['+','−','×','÷'];
+const MODES={climb:'递增',race:'挑战',time:'60 秒',count:'20 题',free:'不限'};
+let cfg={ops:[...OPS],max:100,mode:'climb',level:4,sound:true}, best={}, stats={};
+try{const s=JSON.parse(localStorage.getItem('mental-math'));if(s){cfg=s.cfg.level?s.cfg:{...cfg,...s.cfg,mode:'climb'};best=s.best;stats=s.stats||{};cfg.sound??=true}}catch(e){}
+const save=()=>{try{localStorage.setItem('mental-math',JSON.stringify({cfg,best,stats}))}catch(e){}};
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+
+// 出题：所有数字和结果都不超过 max；除法必整除；减法不为负
+function make(op,max){
+  if(op==='+'){const s=rnd(2,max),a=rnd(1,s-1);return{a,op,b:s-a,r:s}}
+  if(op==='−'){const a=rnd(2,max),b=rnd(1,a-1);return{a,op,b,r:a-b}}
+  const p=[];for(let a=2;a*2<=max;a++)for(let b=2;a*b<=max;b++)p.push([a,b]);
+  const[a,b]=p[rnd(0,p.length-1)];
+  return op==='×'?{a,op,b,r:a*b}:{a:a*b,op,b,r:a};
+}
+const text=q=>q.s||`${q.a} ${q.op} ${q.b}`;
+
+// 递增模式的出题：1-3 级扩大范围，4 级进位借位，5 级三个数，6 级起超过 100，10 级后数字一直变大
+const pick=(gen,ok)=>{let v;do v=gen();while(!ok(v));return v};
+function chain(op,m){
+  const has=o=>cfg.ops.includes(o),pm=['+','−'].filter(has);
+  if(op==='+'||op==='−'){
+    const o2=pm[rnd(0,pm.length-1)],sg=o=>o==='+'?1:-1,lo=Math.floor(m/10);
+    const[a,b,c]=pick(()=>[rnd(lo,m),rnd(lo,m),rnd(lo,m)],([a,b,c])=>{const x=a+sg(op)*b,r=x+sg(o2)*c;return x>0&&x<=m&&r>0&&r<=m});
+    return{op,s:`${a} ${op} ${b} ${o2} ${c}`,r:a+sg(op)*b+sg(o2)*c};
+  }
+  if(pm.length&&Math.random()<.6){
+    const o2=pm[rnd(0,pm.length-1)],[a,b,c]=pick(()=>[rnd(3,Math.floor(m/4)),rnd(3,12),rnd(6,Math.floor(m*.6))],([a,b,c])=>{
+      const x=op==='×'?a*b:a;return a*b<=m&&(o2==='+'?x+c<=m:x-c>0)});
+    return op==='×'?{op,s:`${a} × ${b} ${o2} ${c}`,r:o2==='+'?a*b+c:a*b-c}:{op,s:`${a*b} ÷ ${b} ${o2} ${c}`,r:o2==='+'?a+c:a-c};
+  }
+  const[a,b,c]=pick(()=>[rnd(2,Math.floor(m/6)),rnd(2,9),rnd(2,9)],([a,b,c])=>a*b*c<=m&&a*b*c>=m/3);
+  return op==='×'?{op,s:`${a} × ${b} × ${c}`,r:a*b*c}:{op,s:`${a*b*c} ÷ ${b} ÷ ${c}`,r:a};
+}
+function level(op,n){
+  if(n<=3)return make(op,[20,50,100][n-1]);
+  if(n===5)return chain(op,100);
+  if(n>=7&&Math.random()<.25)return chain(op,Math.round(100*1.35**(n-5)));
+  const f=1.5**Math.max(0,n-9),i=Math.min(n,10),F=x=>Math.round(x*f);
+  if(op==='+'){
+    const[p,q]={4:[[11,89],[11,89]],6:[[25,99],[25,99]],7:[[100,499],[25,99]],8:[[100,499],[100,499]],9:[[200,999],[200,999]],10:[[F(300),F(999)],[F(300),F(999)]]}[i];
+    const[a,b]=pick(()=>[rnd(...p),rnd(...q)],([a,b])=>a%10+b%10>=10&&(n===4?a+b<=100:a+b>100));
+    return{a,op,b,r:a+b};
+  }
+  if(op==='−'){
+    const[p,q]={4:[[30,100],[11,89]],6:[[101,199],[25,99]],7:[[200,600],[25,99]],8:[[300,999],[100,499]],9:[[500,1999],[150,999]],10:[[F(1000),F(2999)],[F(300),F(1999)]]}[i];
+    const[a,b]=pick(()=>[rnd(...p),rnd(...q)],([a,b])=>a%10<b%10&&a-b>5);
+    return{a,op,b,r:a-b};
+  }
+  const g=1.2**Math.max(0,n-9),[p,q]={4:[[6,33],[3,9]],6:[[12,49],[3,9]],7:[[25,99],[6,9]],8:[[11,19],[11,19]],9:[[12,49],[11,29]],10:[[Math.round(20*g),Math.round(99*g)],[12,Math.min(99,20+10*(n-9))]]}[i];
+  const[a,b]=pick(()=>[rnd(...p),rnd(...q)],([a,b])=>a%10&&b%10&&(n===4?a*b<=100&&a*b>=36:a*b>100));
+  return op==='×'?{a,op,b,r:a*b}:{a:a*b,op,b,r:a};
+}
+
+// 挑战模式的时间：先用各级的预估用时，再用本人答对的实际用时修正
+const BASE=[1.8,2.5,3,4.5,7,6,9,10,15];
+const base=n=>n<=9?BASE[n-1]:15*1.15**(n-9);
+function record(lv,op,t){
+  const k=lv+op,c=Math.min(t,base(lv)*4),o=stats[k]||{n:0,m:0},n=Math.min(o.n+1,30);
+  stats[k]={n,m:o.m+(c-o.m)/n};
+}
+function speed(){ // 本人用时 / 预估用时
+  let w=5,x=0;for(const[k,v]of Object.entries(stats)){w+=v.n;x+=v.n*Math.log(v.m/base(parseInt(k)))}
+  return Math.exp(x/w);
+}
+function expect(lv){
+  const p=base(lv)*speed();
+  return cfg.ops.reduce((s,o)=>{const v=stats[lv+o]||{n:0,m:0};return s+(p*4+v.m*v.n)/(4+v.n)},0)/cfg.ops.length;
+}
+const PER=3,LVUP=2; // 每答对 3 题加时一次，每加时 2 次升一级
+const opening=lv=>Math.max(20,Math.round(expect(lv)*4/5)*5);
+const bonus=(e,round)=>Math.max(1,Math.round(PER*e*1.2*.93**round));
+
+let ac;
+function beep(f,d=.09,v=.18){
+  if(!cfg.sound||!ac)return;
+  try{const o=ac.createOscillator(),a=ac.createGain(),t=ac.currentTime;o.frequency.value=f;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(a).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}
+}
+const show=id=>{for(const s of['home','play','done'])$(s).hidden=s!==id;scrollTo(0,0)};
+const key=()=>[cfg.mode,cfg.mode==='climb'?'':cfg.mode==='race'?'L'+cfg.level:cfg.max,OPS.filter(o=>cfg.ops.includes(o)).join('')].join('|');
+function home(){
+  const mk=(id,list,on)=>$(id).innerHTML=list.map(([v,l])=>`<button data-v="${v}" aria-pressed="${on(v)}">${l}</button>`).join('');
+  mk('ops',OPS.map(o=>[o,o]),v=>cfg.ops.includes(v));
+  mk('max',[10,20,50,100].map(n=>[n,n]),v=>v===cfg.max);
+  mk('mode',Object.entries(MODES),v=>v===cfg.mode);
+  const climb=cfg.mode==='climb',race=cfg.mode==='race',lv=climb||race;$('maxbox').hidden=lv;$('lvbox').hidden=!lv;
+  $('rule').textContent=climb?'连对 3 题升一级，连错 2 题降一级。':`开局 ${opening(cfg.level)} 秒，每答对 ${PER} 题加时，第一次加 ${bonus(expect(cfg.level),0)} 秒，之后越加越少，题目越来越难。`+(Object.keys(stats).length?'秒数已按你的速度调整。':'');
+  $('lvn').textContent=`第 ${cfg.level} 级`;$('lvd').disabled=cfg.level<=1;
+  if(lv)$('eg').textContent='例如 '+text(level(cfg.ops[rnd(0,cfg.ops.length-1)],cfg.level));
+  const b=best[key()];
+  $('best').textContent=b==null?'':climb?`最高通过第 ${b} 级`:cfg.mode==='time'||race?`最好成绩：答对 ${b} 题`:`最快全对：${b.toFixed(1)} 秒`;
+  show('home');
+}
+$('ops').onclick=e=>{const v=e.target.dataset.v;if(!v)return;
+  if(cfg.ops.includes(v)){if(cfg.ops.length>1)cfg.ops=cfg.ops.filter(o=>o!==v)}else cfg.ops.push(v);save();home()};
+$('lvd').onclick=()=>{cfg.level=Math.max(1,cfg.level-1);save();home()};
+$('lvu').onclick=()=>{cfg.level++;save();home()};
+$('max').onclick=e=>{if(e.target.dataset.v){cfg.max=+e.target.dataset.v;save();home()}};
+$('mode').onclick=e=>{if(e.target.dataset.v){cfg.mode=e.target.dataset.v;save();home()}};
+
+let g=null;
+function start(queue){
+  clearInterval(g?.iv);clearTimeout(g?.to);
+  g={mode:queue?'fix':cfg.mode,queue,total:queue?queue.length:20,log:[],t0:performance.now(),lock:false,q:null,up:0,down:0,top:0,lv:cfg.level,round:0,sec:99};
+  const race=g.mode==='race';$('clock').hidden=$('snd').hidden=!race;document.body.classList.remove('panic');
+  if(race){
+    g.full=opening(g.lv);g.end=g.t0+g.full*1000;
+    try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  }
+  g.iv=setInterval(tick,100);show('play');next();
+}
+const limited=()=>g.mode==='count'||g.mode==='fix';
+function next(){
+  if(limited()&&g.log.length>=g.total)return finish();
+  let q;
+  if(g.queue)q=g.queue[g.log.length];
+  else do{const o=cfg.ops[rnd(0,cfg.ops.length-1)];const lv=g.mode==='climb'?cfg.level:g.mode==='race'?g.lv:0;q=lv?level(o,lv):make(o,cfg.max);q.lv=lv||{20:1,50:2,100:3}[cfg.max]}while(g.q&&text(q)===text(g.q));
+  g.q=q;g.val='';g.lock=false;g.qt=performance.now();
+  $('ask').textContent=text(q);$('ask').style.fontSize=`min(72px,15vw,${Math.floor(150/text(q).length)}vw)`;$('ans').textContent='';$('msg').textContent='';$('ans').className='';tick();
+}
+function tick(){
+  const s=(performance.now()-g.t0)/1000,ok=g.log.filter(l=>l.ok).length;
+  if(g.mode==='race'){
+    const left=(g.end-performance.now())/1000,n=Math.ceil(left);
+    if(left<=0){beep(160,.6,.3);return finish()}
+    $('stat').textContent=`第 ${g.lv} 级　答对 ${ok}`;$('clock').textContent=n;$('prog').style.width=Math.min(100,left/g.full*100)+'%';
+    document.body.classList.toggle('panic',n<=10);
+    if(n!==g.sec){g.sec=n;if(n<=10){beep(n<=3?1180:n<=5?880:620);if(cfg.sound&&n<=5)try{navigator.vibrate?.(40)}catch(e){}}}
+  }else if(g.mode==='time'){
+    if(s>=60)return finish();
+    $('stat').textContent=`答对 ${ok}　剩 ${Math.ceil(60-s)} 秒`;$('prog').style.width=(100-s/.6)+'%';
+  }else if(g.mode==='climb'){
+    $('stat').textContent=`第 ${cfg.level} 级　连对 ${g.up} / 3`;$('prog').style.width=g.up/3*100+'%';
+  }else if(limited()){
+    $('stat').textContent=`第 ${Math.min(g.log.length+1,g.total)} / ${g.total} 题`;$('prog').style.width=g.log.length/g.total*100+'%';
+  }else{$('stat').textContent=`答对 ${ok} / ${g.log.length}`;$('prog').style.width='100%'}
+}
+function submit(){
+  if(g.lock||!g.val)return;
+  const ok=+g.val===g.q.r;g.lock=true;
+  g.log.push({q:g.q,ok,val:g.val,t:(performance.now()-g.qt)/1000});
+  $('msg').textContent=ok?'正确':`正确答案是 ${g.q.r}`;$('msg').className=$('ans').className=ok?'':'bad';
+  let wait=ok?180:1400;
+  if(ok&&g.q.lv&&g.mode!=='fix')record(g.q.lv,g.q.op,g.log.at(-1).t);
+  if(g.mode==='race'){
+    if(!ok)wait=900;
+    else if(++g.up===PER){
+      g.up=0;const add=bonus(expect(g.lv),g.round++);g.end+=add*1000;
+      const up=g.round%LVUP===0;if(up)g.lv++;
+      $('msg').textContent=`+${add} 秒`+(up?`，升到第 ${g.lv} 级`:'');wait=450;beep(1040,.2);
+    }
+  }
+  if(g.mode==='climb'){
+    if(ok){g.down=0;if(++g.up===3){g.up=0;g.top=Math.max(g.top,cfg.level);const k=key();best[k]=Math.max(best[k]||0,cfg.level);
+      cfg.level++;$('msg').textContent=`升到第 ${cfg.level} 级`;wait=800}}
+    else{g.up=0;wait=1800;if(++g.down===2){g.down=0;if(cfg.level>1){cfg.level--;$('msg').textContent+=`，降到第 ${cfg.level} 级`}}}
+    save();
+  }
+  tick();g.to=setTimeout(next,wait);
+}
+function press(k){
+  if($('play').hidden||g.lock)return;
+  if(k==='ok')return submit();
+  if(k==='del')g.val=g.val.slice(0,-1);
+  else if(g.val.length<String(g.q.r).length+1)g.val=g.val==='0'?k:g.val+k;
+  $('ans').textContent=g.val;
+  if(g.val&&+g.val===g.q.r)submit();
+}
+$('pad').innerHTML=['1','2','3','4','5','6','7','8','9','del','0','ok'].map(k=>`<button data-k="${k}" class="${k==='del'?'t':k==='ok'?'t go':''}" ${k==='ok'?'style="margin:0"':''}>${{del:'删除',ok:'确定'}[k]||k}</button>`).join('');
+$('pad').addEventListener('pointerdown',e=>{const k=e.target.dataset.k;if(k&&e.button===0)press(k)});
+$('pad').addEventListener('click',e=>{if(e.detail===0&&e.target.dataset.k)press(e.target.dataset.k)});
+addEventListener('keydown',e=>{if($('play').hidden)return;
+  const k=/^\d$/.test(e.key)?e.key:{Backspace:'del',Enter:'ok'}[e.key];
+  if(k&&!(k==='ok'&&e.target.tagName==='BUTTON')){e.preventDefault();press(k)}});
+
+function finish(){
+  clearInterval(g.iv);clearTimeout(g.to);document.body.classList.remove('panic');
+  const L=g.log,ok=L.filter(l=>l.ok).length,el=(performance.now()-g.t0)/1000;
+  if(!L.length)return home();
+  const avg=a=>a.reduce((s,l)=>s+l.t,0)/a.length,bad=L.filter(l=>!l.ok);
+  let rec=false;const k=key(),b=best[k];
+  if(g.mode==='time'&&el>=60&&ok&&(b==null||ok>b)){best[k]=ok;rec=true}
+  if(g.mode==='race'&&ok&&(b==null||ok>b)){best[k]=ok;rec=true}
+  if(g.mode==='count'&&L.length===20&&!bad.length&&(b==null||el<b)){best[k]=el;rec=true}
+  save();
+  $('title').textContent=rec?'新纪录':'完成';
+  $('score').textContent=`${ok} / ${L.length}`;
+  if(g.mode==='climb')$('title').textContent=g.top?`通过第 ${g.top} 级`:`停在第 ${cfg.level} 级`;
+  $('sum').textContent=(g.mode==='race'?`坚持了 ${Math.round(el)} 秒，到第 ${g.lv} 级。`:'')+`正确率 ${Math.round(ok/L.length*100)}%，平均每题 ${avg(L).toFixed(1)} 秒`;
+  $('per').innerHTML=OPS.map(o=>{const a=L.filter(l=>l.q.op===o);if(!a.length)return'';
+    const p=Math.round(a.filter(l=>l.ok).length/a.length*100);
+    return`<div class="op"><b>${o}</b><div class="bar"><i style="width:${p}%"></i></div><span>${p}%　${avg(a).toFixed(1)} 秒</span></div>`}).join('');
+  $('wrongbox').hidden=$('redo').hidden=!bad.length;
+  $('wrong').innerHTML=bad.map(l=>`<li><b>${text(l.q)} = ${l.q.r}</b><span class="bad">你答 ${l.val}</span></li>`).join('');
+  $('redo').onclick=()=>start(bad.map(l=>l.q));
+  show('done');
+}
+$('start').onclick=$('again').onclick=()=>start();
+const snd=()=>$('snd').textContent=cfg.sound?'声音：开':'声音：关';
+$('snd').onclick=()=>{cfg.sound=!cfg.sound;save();snd()};snd();
+$('quit').onclick=finish;$('back').onclick=home;
+home();
+}
+</script></body></html>
