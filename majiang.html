@@ -42,12 +42,15 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #acts img,.tiles img{height:36px;display:block;border-radius:4px}
 #tip{position:absolute;left:50%;bottom:calc(var(--hand) + 38px);transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:6px 14px;border-radius:12px;background:#1d070ce0;font-size:15px;white-space:nowrap;max-width:64%;overflow-x:auto;pointer-events:none}
 #tip img{height:30px;border-radius:3px;display:block}#tip span{display:flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
+#last{position:absolute;left:12px;top:calc(23% + 52px);display:flex;gap:7px;align-items:center;padding:5px 10px 5px 5px;border-radius:10px;background:#1d070ce0;font-size:13px;line-height:1.3;pointer-events:none}
+#last img{height:58px;display:block;border-radius:5px;outline:2px solid #ffc94d}#last b{display:block;font-size:15px}
 #marks b{position:absolute;transform:translate(-50%,-100%);font:700 13px/20px var(--sans);padding:0 6px;border-radius:6px;background:var(--jade);color:#04150f;pointer-events:none}
 #marks b.t{background:#ffd9a0}
 .shout{position:absolute;transform:translate(-50%,-50%);font:900 72px/1 var(--serif);color:#fff;text-shadow:0 3px 0 var(--red),0 0 24px #000;pointer-events:none;animation:sh 1.1s forwards}
 @keyframes sh{0%{opacity:0;scale:1.8}18%{opacity:1;scale:1}75%{opacity:1}100%{opacity:0;scale:.95}}
 </style>
 <div class="who" id="w0"></div><div class="who" id="w1"></div><div class="who" id="w2"></div><div class="who" id="w3"></div>
+<div id="last" hidden></div>
 <div id="marks"></div>
 <div id="tip" hidden></div>
 <div id="acts"></div>
@@ -60,6 +63,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .sheet{position:absolute;inset:0;display:grid;place-items:center;background:#1d070c99;padding:10px}
 .card{background:var(--ivory);color:var(--ink);border-radius:16px;padding:18px 22px;max-height:100%;overflow-y:auto;width:min(620px,100%);-webkit-overflow-scrolling:touch}
 .card h2{font:900 30px/1.1 var(--serif);margin:0 0 8px}.card p{margin:6px 0}
+.card h3{font:900 20px var(--serif);margin:14px 0 2px;color:#b3211b}.card dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));column-gap:24px}.card dl div{display:flex;gap:10px;padding:5px 0;border-bottom:1px solid #dcccae}.card dt{font-weight:700;flex:0 0 5em}.card dd{margin:0;font-size:15px}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));column-gap:28px}
 .btn{height:46px;padding:0 20px;border-radius:12px;background:#e6d8bd;color:var(--ink);font-weight:600}
@@ -182,25 +186,86 @@ const MJ = (() => {
   }
 
   /* ---------- 番种 ---------- */
+  const FANS = [                              // 番种表：计分和说明页共用这一份
+    ['平胡', 1, '没有 2 番以上的牌型时计'], ['门清', 1, '没有吃、碰、明杠（暗杠可以）'], ['自摸', 1, '自己摸到胡的牌'], ['断幺九', 1, '全是 2 到 8，没有一、九和字牌'],
+    ['箭刻', 1, '中、发、白的刻子或杠，每组各计一次'], ['圈风刻', 1, '东风的刻子或杠'], ['门风刻', 1, '自己座位风的刻子或杠'], ['一般高', 1, '两组完全相同的顺子'], ['五门齐', 1, '万、条、筒、风、箭都有'],
+    ['杠上开花', 1, '杠后补到的牌自摸'], ['抢杠胡', 1, '胡别人补杠的那张牌'], ['海底捞月', 1, '摸最后一张牌自摸'], ['河底捞鱼', 1, '牌摸完后，胡最后打出的牌'],
+    ['碰碰胡', 2, '四组都是刻子或杠'], ['混一色', 2, '一门花色加字牌'], ['一条龙', 2, '同花色 123、456、789'], ['三色同顺', 2, '三门花色有相同数字的顺子'], ['三色同刻', 2, '三门花色有相同数字的刻子'],
+    ['混全带幺', 2, '每组和将都带一、九或字牌，且有顺子'], ['三暗刻', 2, '三组自己摸成的刻子（含暗杠）'], ['全求人', 2, '四组全靠吃碰杠，单吊点炮胡'],
+    ['七对', 3, '七个对子'], ['两般高', 3, '两套一般高'], ['小三元', 3, '中发白两组刻子加一对将'], ['清全带幺', 3, '每组和将都带一或九，没有字牌，且有顺子'], ['混幺九', 3, '全是一、九和字牌'],
+    ['清一色', 4, '全是同一门花色'], ['龙七对', 4, '七对里有四张相同的牌'], ['三杠', 4, '三组杠'],
+    ['大三元', 8, '中发白都是刻子'], ['小四喜', 8, '风牌三组刻子加一对将'], ['大四喜', 8, '东南西北都是刻子'], ['字一色', 8, '全是字牌'], ['清幺九', 8, '全是一和九'], ['四暗刻', 8, '四组自己摸成的刻子'],
+    ['绿一色', 8, '只有 2、3、4、6、8 条和发财'], ['九莲宝灯', 8, '门清，同花色 1112345678999 再加任意一张'], ['连七对', 8, '同花色七个相连的对子'], ['四杠', 8, '四组杠'], ['十三幺', 8, '十三种一、九、字牌各一张，再加其中一张'],
+    ['天胡', 8, '庄家起手就胡'], ['地胡', 8, '闲家第一次摸牌自摸，之前没人吃碰杠'],
+  ];
+  const VALUE = Object.fromEntries(FANS.map(f => [f[0], f[1]]));
+  const isYao = k => k > 26 || k % 9 === 0 || k % 9 === 8;
+  function splits(c) {                        // 所有「若干面子 + 一对将」的拆法
+    const out = [], sets = [];
+    const go = (k, pair) => {
+      while (k < 34 && !c[k]) k++;
+      if (k === 34) { if (pair >= 0) out.push({ pair, sets: sets.slice() }); return; }
+      if (c[k] > 2) { c[k] -= 3; sets.push({ t: 'k', k }); go(k, pair); sets.pop(); c[k] += 3; }
+      if (k < 27 && k % 9 < 7 && c[k + 1] && c[k + 2]) { c[k]--; c[k + 1]--; c[k + 2]--; sets.push({ t: 's', k }); go(k, pair); sets.pop(); c[k]++; c[k + 1]++; c[k + 2]++; }
+      if (c[k] > 1 && pair < 0) { c[k] -= 2; go(k, k); c[k] += 2; }
+    };
+    go(0, -1); return out;
+  }
+  /* o: zimo 自摸 / kong 杠后补牌 / rob 抢杠 / last 牌已摸完 / tian / di / wind 门风 0-3 / win 胡的那张牌的种类 */
   function score(c, melds, o) {
-    const has = [0, 0, 0, 0];
-    c.forEach((n, k) => { if (n) has[k < 27 ? k / 9 | 0 : 3] = 1; });
-    melds.forEach(m => { const k = m.tiles[0] >> 2; has[k < 27 ? k / 9 | 0 : 3] = 1; });
-    const suits = has[0] + has[1] + has[2], f = [];
-    const orphan = !melds.length && ORPHANS.every(k => c[k]);
-    const seven = !melds.length && c.every(n => n % 2 === 0);
-    const trips = !melds.some(m => m.type === 'chi') && c.every(n => n !== 1 && n !== 4) && c.filter(n => n === 2).length === 1;
-    if (orphan) f.push(['十三幺', 8]);
-    else {
-      if (trips) f.push(['碰碰胡', 2]); else if (seven) f.push(['七对', 3]);
-      if (suits === 1 && !has[3]) f.push(['清一色', 4]); else if (suits <= 1) f.push(['混一色', 2]);
-      if (!f.length) f.push(['平胡', 1]);
-      if (!(seven && !trips) && melds.every(m => m.type === 'angang')) f.push(['门清', 1]);
+    const all = c.slice(); melds.forEach(m => m.tiles.forEach(i => all[i >> 2]++));
+    const ks = []; all.forEach((n, k) => { if (n) ks.push(k); });
+    const suits = new Set(ks.filter(k => k < 27).map(k => k / 9 | 0)).size, honor = ks.some(k => k > 26);
+    const closed = melds.every(m => m.type === 'angang'), kongs = melds.filter(m => m.tiles.length > 3).length;
+    const open = melds.map(m => m.type === 'chi' ? { t: 's', k: Math.min(...m.tiles) >> 2 } : { t: 'k', k: m.tiles[0] >> 2, hid: m.type === 'angang' });
+    const common = [];                        // 与拆法无关的番种
+    if (o.tian) common.push('天胡'); if (o.di) common.push('地胡');
+    if (suits === 0) common.push('字一色'); else if (suits === 1) common.push(honor ? '混一色' : '清一色');
+    if (ks.every(k => [10, 11, 12, 14, 16, 32].includes(k))) common.push('绿一色');
+    if (ks.every(isYao)) common.push(!honor ? '清幺九' : '混幺九');
+    if (!ks.some(isYao)) common.push('断幺九');
+    if (suits === 3 && ks.some(k => k > 26 && k < 31) && ks.some(k => k > 30)) common.push('五门齐');
+    const extra = [];
+    if (o.zimo) extra.push('自摸'); if (o.zimo && o.kong) extra.push('杠上开花'); if (o.rob) extra.push('抢杠胡');
+    if (o.last) extra.push(o.zimo ? '海底捞月' : '河底捞鱼');
+    const cands = [];
+    if (!melds.length && ORPHANS.every(k => c[k])) cands.push(['十三幺']);
+    if (!melds.length && c.every(n => n % 2 === 0)) {
+      const run = suits === 1 && !honor && ks.length === 7 && ks[6] - ks[0] === 6;
+      cands.push([...common, run ? '连七对' : c.includes(4) ? '龙七对' : '七对', ...extra]);
     }
-    if (o.zimo) f.push(['自摸', 1]);
-    if (o.kong) f.push(['杠上开花', 1]);
-    const raw = f.reduce((a, x) => a + x[1], 0), fan = Math.min(8, raw);
-    return { fans: f, raw, fan, points: 2 ** fan };
+    for (const sp of splits(c.slice())) {
+      const f = common.slice(), hidden = sp.sets.map(s => ({ ...s, hid: s.t === 'k' }));
+      if (!o.zimo && o.win != null && sp.pair !== o.win && !hidden.some(s => s.t === 's' && o.win >= s.k && o.win <= s.k + 2)) hidden.forEach(s => { if (s.k === o.win) s.hid = false; });   // 点炮凑成的刻子不算暗刻
+      const S = [...open, ...hidden], K = S.filter(s => s.t === 'k').map(s => s.k), Q = S.filter(s => s.t === 's').map(s => s.k), hid = S.filter(s => s.hid).length;
+      const dr = K.filter(k => k > 30).length, wd = K.filter(k => k > 26 && k < 31).length;
+      if (dr === 3) f.push('大三元'); else if (dr === 2 && sp.pair > 30) f.push('小三元'); else for (let i = 0; i < dr; i++) f.push('箭刻');
+      if (wd === 4) f.push('大四喜'); else if (wd === 3 && sp.pair > 26 && sp.pair < 31) f.push('小四喜');
+      else { if (K.includes(27)) f.push('圈风刻'); if (o.wind != null && K.includes(27 + o.wind)) f.push('门风刻'); }
+      if (K.length === 4) f.push('碰碰胡');
+      if (hid === 4) f.push('四暗刻'); else if (hid === 3) f.push('三暗刻');
+      if (kongs === 4) f.push('四杠'); else if (kongs === 3) f.push('三杠');
+      const has = (a, ...x) => x.every(k => a.includes(k));
+      if ([0, 9, 18].some(b => has(Q, b, b + 3, b + 6))) f.push('一条龙');
+      if ([0, 1, 2, 3, 4, 5, 6].some(n => has(Q, n, n + 9, n + 18))) f.push('三色同顺');
+      if ([0, 1, 2, 3, 4, 5, 6, 7, 8].some(n => has(K, n, n + 9, n + 18))) f.push('三色同刻');
+      const same = Object.values(Q.reduce((a, k) => (a[k] = (a[k] || 0) + 1, a), {})).reduce((a, n) => a + (n >> 1), 0);
+      if (same > 1) f.push('两般高'); else if (same) f.push('一般高');
+      if (Q.length && isYao(sp.pair) && K.every(isYao) && Q.every(k => k % 9 === 0 || k % 9 === 6)) f.push(honor ? '混全带幺' : '清全带幺');
+      if (melds.length === 4 && !melds.some(m => m.type === 'angang') && !o.zimo) f.push('全求人');
+      if (closed && !melds.length && suits === 1 && !honor) { const b = (ks[0] / 9 | 0) * 9; if ([3, 1, 1, 1, 1, 1, 1, 1, 3].every((n, i) => c[b + i] >= n)) f.push('九莲宝灯'); }
+      if (!f.some(n => VALUE[n] > 1)) f.push('平胡');
+      if (closed) f.push('门清');
+      cands.push([...f, ...extra]);
+    }
+    let best = null;
+    for (let names of cands) {
+      const top = names.filter(n => VALUE[n] === 8); if (top.length) names = top;      // 有满贯牌型时，只列满贯牌型
+      const m = new Map(); names.forEach(n => m.set(n, (m.get(n) || 0) + VALUE[n]));
+      const raw = names.reduce((a, n) => a + VALUE[n], 0), rankBy = raw + (top.length ? 100 : 0);
+      if (!best || rankBy > best.rankBy) best = { rankBy, fans: [...m].sort((a, b) => b[1] - a[1]), raw, fan: Math.min(8, raw), points: 2 ** Math.min(8, raw) };
+    }
+    delete best.rankBy; return best;
   }
 
   /* ---------- 牌局状态机 ---------- */
@@ -224,10 +289,11 @@ const MJ = (() => {
     if (!g.left) { g.phase = 'over'; g.drawn = null; g.result = { type: 'draw', deltas: [0, 0, 0, 0] }; return; }
     g.drawn = take(g, seat, fromTail); g.turns++;
   }
-  function win(g, seat, tile, from) {
-    const zimo = from === null;
+  function win(g, seat, tile, from, rob) {
+    const zimo = from === null, quiet = !g.melds.some(m => m.length);
     if (!zimo) g.hands[seat].push(tile);
-    const r = score(counts(g.hands[seat]), g.melds[seat], { zimo, kong: zimo && g.kong });
+    const r = score(counts(g.hands[seat]), g.melds[seat], { zimo, kong: zimo && g.kong, rob, last: !g.left && !rob, win: tile >> 2, wind: (seat - g.dealer + 4) % 4,
+      tian: zimo && quiet && g.turns === 0, di: zimo && quiet && g.turns > 0 && g.turns < 4 });
     const deltas = [0, 0, 0, 0];
     for (let s = 0; s < 4; s++) if (s !== seat && (zimo || s === from)) { deltas[s] -= r.points; deltas[seat] += r.points; }
     g.drawn = tile; g.turn = seat; g.phase = 'over'; g.claim = null;
@@ -287,7 +353,7 @@ const MJ = (() => {
     const a = c.got[best], h = g.hands[best];
     g.say = { seat: best, t: a.t };
     if (rob) g.hands[from] = g.hands[from].filter(x => x !== tile); else g.rivers[from].pop();
-    if (a.t === 'hu') return win(g, best, tile, from);
+    if (a.t === 'hu') return win(g, best, tile, from, rob);
     const mine = a.t === 'chi' ? [a.lo, a.lo + 1, a.lo + 2].filter(x => x !== k).map(x => ofKind(h, x, 1)[0]) : ofKind(h, k, a.t === 'gang' ? 3 : 2);
     g.hands[best] = h.filter(x => !mine.includes(x));
     g.melds[best].push({ type: a.t, tiles: [...mine, tile].sort((x, y) => x - y), from, taken: tile });
@@ -320,7 +386,7 @@ const MJ = (() => {
 
   /* ---------- 电脑：只拿得到 view 里的公开信息和自己的手牌 ---------- */
   function view(g, me) {
-    return { me, hand: g.hands[me].slice(), melds: g.melds, rivers: g.rivers, left: g.left, last: g.last, turns: g.turns, drawn: g.turn === me ? g.drawn : null,
+    return { me, dealer: g.dealer, hand: g.hands[me].slice(), melds: g.melds, rivers: g.rivers, left: g.left, last: g.last, turns: g.turns, drawn: g.turn === me ? g.drawn : null,
       claim: g.phase === 'claim' ? { from: g.claim.from, tile: g.claim.tile, rob: g.claim.rob } : null, options: legal(g, me) };
   }
   function unseen(v) {
@@ -363,8 +429,10 @@ const MJ = (() => {
     for (const o of out) {
       const k = o.k, edge = k > 26 ? 3 : Math.abs(k % 9 - 4) * .5;
       o.score = -40 * o.s + edge * .3 - (c[k] > 1 ? .5 : 0);
-      if (o.s === min) { c[k]--; const a = accepts(c, m, u); c[k]++; o.total = a.total; o.list = a.list; o.score += a.total * (o.s === 0 ? 4 : o.s === 1 ? 1.5 : .7); }
+      if (o.s === min) { c[k]--; const a = accepts(c, m, u); c[k]++; o.total = a.total; o.list = a.list; o.score += a.total * (o.s === 0 ? 4 : o.s === 1 ? 1.5 : .7);
+        if (level > 1 && o.s === 0 && !melds.some(m => m.tiles.length < 3)) { c[k]--; for (const [w, n] of a.list) if (n) { c[w]++; o.score += n * 1.5 * Math.min(4, score(c, melds, { win: w, wind: (v.me - v.dealer + 4) % 4 }).fan - 1); c[w]--; } c[k]++; } }
       if (level > 1) {
+        if (c[k] > 1 && (k > 30 || k === 27 || k === 27 + (v.me - v.dealer + 4) % 4)) o.score -= 5;      // 能加番的字牌对子先留着
         if (fn >= 10 && (k > 26 || (k / 9 | 0) === fs)) o.score -= 7 * (fn - 8);
         o.danger = danger(v, u, k); o.score -= o.danger * (o.s === 0 ? 12 : o.s === 1 ? 30 : 60);
       }
@@ -408,7 +476,7 @@ const MJ = (() => {
     for (const a of op) {
       if (a.t === 'pass') continue;
       const use = a.t === 'chi' ? [a.lo, a.lo + 1, a.lo + 2].filter(x => x !== k) : a.t === 'peng' ? [k, k] : [k, k, k];
-      const fake = { type: a.t, tiles: [k * 4] };
+      const full = a.t === 'chi' ? [a.lo, a.lo + 1, a.lo + 2] : use.concat(k), fake = { type: a.t, tiles: full.map((x, i) => x * 4 + (a.t === 'chi' ? 0 : i)) };
       use.forEach(x => c[x]--);
       let s, sc;
       if (a.t === 'gang') { s = shanten(c, m + 1); sc = -40 * s + 6; if (s <= s0 && level > 1 && !m && s0 > 1) s = 9; }
@@ -424,7 +492,7 @@ const MJ = (() => {
     }
     return best;
   }
-  return { NAMES, kindOf, counts, shanten, isWin, accepts, score, create, act, legal, replay, view, unseen, rank, choose };
+  return { NAMES, FANS, kindOf, counts, shanten, isWin, accepts, score, create, act, legal, replay, view, unseen, rank, choose };
 })();
 
 </script>
@@ -487,8 +555,8 @@ function paintAtlas() {
   const x = atlas.getContext('2d'); x.fillStyle = '#fbf5e6'; x.fillRect(0, 0, 2048, 1280);
   for (let k = 0; k < 34; k++) { x.save(); x.translate(...cell(k)); x.fillStyle = "#fbf5e6"; x.scale(.9, .92); drawFace(x, k); x.restore(); }
   const [a, b] = cell(35); x.fillStyle = '#f3ead4'; x.fillRect(a - 113, b - 157, 227, 314); x.fillStyle = '#1f8a68'; x.fillRect(a - 113, b + 20, 227, 137);   // 侧面：象牙 + 玉绿
-  const c = document.createElement('canvas'); c.width = 72; c.height = 98; const y = c.getContext('2d');
-  for (let k = 0; k < 34; k++) { const [p, q] = cell(k); y.drawImage(atlas, p - CW / 2, q - CH / 2, CW, CH, 0, 0, 72, 98); ICON[k] = c.toDataURL('image/webp', .9); }
+  const c = document.createElement('canvas'); c.width = 120; c.height = 163; const y = c.getContext('2d');
+  for (let k = 0; k < 34; k++) { const [p, q] = cell(k); y.drawImage(atlas, p - CW / 2, q - CH / 2, CW, CH, 0, 0, 120, 163); ICON[k] = c.toDataURL('image/webp', .9); }
 }
 paintAtlas();
 const img = k => `<img src="${ICON[k]}" alt="${MJ.NAMES[k]}">`;
@@ -524,6 +592,14 @@ function tileGeo(k) {                             // 圆角牌：一张牌一次
 const geos = Array.from({ length: 34 }, (_, k) => tileGeo(k));
 const tiles = Array.from({ length: 136 }, (_, id) => { const m = new T3.Mesh(geos[id >> 2], mat); m.castShadow = m.receiveShadow = true; m.userData = { id }; scene.add(m); return m; });
 
+/* 最后打出的牌：金框加箭头，直接挂在那张牌上，跟着它一起飞 */
+const flag = new T3.Group();
+{
+  const gold = new T3.MeshBasicMaterial({ color: '#ffc233' }), t = .1;
+  for (const [x, y, w, h] of [[0, H / 2, W + t, t], [0, -H / 2, W + t, t], [W / 2, 0, t, H], [-W / 2, 0, t, H]]) { const m = new T3.Mesh(new T3.BoxGeometry(w, h, .08), gold); m.position.set(x, y, D / 2); flag.add(m); }
+  const a = new T3.Mesh(new T3.ConeGeometry(.3, .62, 4), new T3.MeshPhongMaterial({ color: '#ffc233', emissive: '#7a4a00' })); a.rotation.x = -Math.PI / 2; a.position.z = D / 2 + .75; a.castShadow = true; flag.add(a);
+}
+function mark(g) { const id = g.last ? g.last.id : -1; flag.removeFromParent(); if (id >= 0 && !tiles[id].userData.to?.near) tiles[id].add(flag); }
 /* 桌面 */
 const TX = 15.4, TZ = 9.3;
 {
@@ -601,7 +677,7 @@ function place(g, o = {}) {
     u.from = { p: m.position.clone(), q: m.quaternion.clone(), s: m.scale.x }; u.dur = (far < 1.2 ? 130 : 300) * sp; u.lift = far > 1.2 ? Math.min(1.6, far * .14) : 0;
     u.t0 = now + (g.drawn === id && far > 2 ? 230 * sp : 0); moving = true;
   });
-  paintCenter(g); dirty = true;
+  mark(g); paintCenter(g); dirty = true;
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -678,6 +754,7 @@ function refresh(snap) {
 function hud() {
   const sc = mode === 'rep' ? rp.scores : M.scores, on = cur.phase === 'act' ? cur.turn : -1;
   for (let s = 0; s < 4; s++) { const e = $('w' + s); e.hidden = mode === 'home'; e.classList.toggle('on', on === s); e.innerHTML = `<i>${WIND[(s - cur.dealer + 4) % 4]}</i><div><b>${NAMES[s]}${s ? ' ' + POS[s] : ''}${cur.dealer === s ? '<u>庄</u>' : ''}</b><span>${sc[s]}</span></div>`; }
+  const la = mode !== 'home' && cur.last; $('last').hidden = !la; if (la) $('last').innerHTML = img(la.id >> 2) + `<span>${NAMES[la.seat]}打出<b>${MJ.NAMES[la.id >> 2]}</b></span>`;
   $('top').hidden = mode !== 'play'; $('rep').hidden = mode !== 'rep';
   const ops = mode === 'play' ? MJ.legal(cur, 0) : [], v = ops.length ? MJ.view(cur, 0) : null, acts = $('acts'), marks = $('marks'), tip = $('tip');
   acts.innerHTML = marks.innerHTML = ''; tip.hidden = true;
@@ -755,8 +832,8 @@ function goHome() { clearTimeout(timer); mode = 'home'; sel = null; const m = st
 const seg = (id, vals, v) => `<div class="seg" id="${id}">${vals.map((t, i) => `<button data-v="${i}" aria-pressed="${+v === i}">${t}</button>`).join('')}</div>`;
 function menu() {
   sheet(`<h2>菜单</h2><div class="sets">${[['hint', '出牌提示'], ['sound', '音效'], ['voice', '中文报牌']].map(([k, t]) => `<div class="set">${t}${seg('o_' + k, ['关', '开'], opt[k])}</div>`).join('')}<div class="set">电脑节奏${seg('o_speed', ['慢', '中', '快'], opt.speed)}</div></div>
-  <p>本圈电脑难度：${['初级', '中级', '高级'][M.lv]}。要换难度，请回首页重新开局。</p><div class="row"><button class="btn main" id="backB">继续打牌</button><button class="btn" id="mRule">规则</button>${document.fullscreenEnabled ? '<button class="btn" id="fullB">全屏</button>' : ''}<button class="btn" id="quitB">回首页</button></div>`,
-    { backB: resumePlay, mRule: () => rules(menu), quitB: goHome });
+  <p>本圈电脑难度：${['初级', '中级', '高级'][M.lv]}。要换难度，请回首页重新开局。</p><div class="row"><button class="btn main" id="backB">继续打牌</button><button class="btn" id="mRule">规则</button><button class="btn" id="mFan">番种表</button>${document.fullscreenEnabled ? '<button class="btn" id="fullB">全屏</button>' : ''}<button class="btn" id="quitB">回首页</button></div>`,
+    { backB: resumePlay, mRule: () => rules(menu), mFan: () => fans(menu), quitB: goHome });
   $('o_speed').onclick = e => { const b = e.target.closest('button'); if (b) { opt.speed = +b.dataset.v; store.set('opt', opt); menu(); } };
   for (const k of ['hint', 'sound', 'voice']) $('o_' + k).onclick = e => { const b = e.target.closest('button'); if (!b) return; opt[k] = b.dataset.v === '1'; store.set('opt', opt); menu(); };
   if ($('fullB')) $('fullB').onclick = () => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); p.catch(() => {}); };
@@ -765,8 +842,11 @@ function menu() {
 function resumePlay() { $('sheet').hidden = true; refresh(); next(300); }
 function rules(back) {
   sheet(`<h2>规则</h2><p>用 136 张牌，没有花牌和癞子。凑成四组加一对就能胡，平胡也可以胡。</p><p><b>吃碰杠：</b>只能吃上家；碰和杠不限哪家。摸牌后才能暗杠或补杠，补杠时别人可以抢杠胡。杠不单独算分。</p><p><b>付分：</b>点炮的人一家付，自摸三家都付。一人打出的牌有几家能胡时，只算最先轮到的那家。1 番 2 分，每多 1 番翻倍，8 番封顶 256 分。</p>
-  <p><b>番种（可叠加）：</b>平胡 1，门清 1，自摸 1，杠上开花 1，碰碰胡 2，混一色 2，七对 3，清一色 4，十三幺 8。平胡只在没有其他牌型时计。七对和十三幺不另计门清。</p><p><b>坐庄：</b>庄家胡牌或流局就连庄，否则轮到下家；四人都坐过庄，这一圈结束。</p>
-  <p><b>操作：</b>点一下选牌，再点一下打出。绿色“荐”是建议打的牌，“听”表示打出后就听牌。</p><p><b>电脑：</b>只看自己的手牌和桌上公开的牌。</p><div class="row"><button class="btn main" id="okB">知道了</button></div>`, { okB: () => back ? back() : $('sheet').hidden = true });
+  <p><b>番种：</b>共 ${MJ.FANS.length} 种，1 到 7 番的可以叠加。有 8 番的牌型时，直接按封顶算。</p><p><b>坐庄：</b>庄家胡牌或流局就连庄，否则轮到下家；四人都坐过庄，这一圈结束。</p>
+  <p><b>操作：</b>点一下选牌，再点一下打出。绿色“荐”是建议打的牌，“听”表示打出后就听牌。</p><p><b>电脑：</b>只看自己的手牌和桌上公开的牌。</p><div class="row"><button class="btn main" id="okB">知道了</button><button class="btn" id="fanB">番种表</button></div>`, { okB: () => back ? back() : $('sheet').hidden = true, fanB: () => fans(() => rules(back)) });
+}
+function fans(back) {
+  sheet(`<h2>番种表</h2>${[...new Set(MJ.FANS.map(f => f[1]))].map(v => `<h3>${v} 番${v === 8 ? '（封顶）' : ''}</h3><dl>${MJ.FANS.filter(f => f[1] === v).map(f => `<div><dt>${f[0]}</dt><dd>${f[2]}</dd></div>`).join('')}</dl>`).join('')}<div class="row"><button class="btn main" id="okB">返回</button></div>`, { okB: back });
 }
 function logs() {
   const L = store.get('log', []);
