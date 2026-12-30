@@ -79,7 +79,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #home{background:linear-gradient(90deg,#1d070cf2 0 34%,#1d070c00 78%);place-items:center start;padding:16px max(16px,6%)}
 #home h1{font:900 clamp(44px,13vh,72px)/1.05 var(--serif);margin:0 0 4px}
 #home p{margin:0 0 14px;color:var(--soft)}
-#home .seg{background:#4a1a25;width:max-content}#home .seg button{color:var(--ivory)}#home .seg button[aria-pressed=true]{background:var(--ivory);color:var(--ink)}
+.segs{display:flex;flex-wrap:wrap;gap:10px}#home .seg{background:#4a1a25;width:max-content}#home .seg button{color:var(--ivory)}#home .seg button[aria-pressed=true]{background:var(--ivory);color:var(--ink)}
 #home .btn:not(.main){background:#4a1a25;color:var(--ivory)}#home .btn.main{font:900 22px var(--serif);height:54px;padding:0 34px}
 </style>
 <div id="rep" hidden>
@@ -87,8 +87,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <input id="rPos" type="range" min="0" value="0" aria-label="回放进度"><button id="rOpen">明牌</button><button id="rExit">退出</button>
 </div>
 <div class="sheet" id="home">
-  <div><h1>四方麻将</h1><p id="hint0">你对三位电脑，打东风一圈，每人 1000 分。</p>
-    <div class="seg" id="lvSeg" role="group" aria-label="电脑难度"><button data-v="0">初级</button><button data-v="1">中级</button><button data-v="2">高级</button></div>
+  <div><h1>四方麻将</h1><p id="hint0">你对三位电脑，每人 1000 分起。</p>
+    <div class="segs"><div class="seg" id="lvSeg" role="group" aria-label="电脑难度"><button data-v="0">初级</button><button data-v="1">中级</button><button data-v="2">高级</button></div><div class="seg" id="lenSeg" role="group" aria-label="打几圈"><button data-v="1">一圈</button><button data-v="2">两圈</button><button data-v="4">四圈</button></div></div>
     <div class="row"><button class="btn main" id="startB">开局</button><button class="btn" id="resumeB" hidden>继续上局</button><button class="btn" id="logB">回放</button><button class="btn" id="ruleB">规则</button></div>
   </div>
 </div>
@@ -188,7 +188,7 @@ const MJ = (() => {
   /* ---------- 番种 ---------- */
   const FANS = [                              // 番种表：计分和说明页共用这一份
     ['平胡', 1, '没有 2 番以上的牌型时计'], ['门清', 1, '没有吃、碰、明杠（暗杠可以）'], ['自摸', 1, '自己摸到胡的牌'], ['断幺九', 1, '全是 2 到 8，没有一、九和字牌'],
-    ['箭刻', 1, '中、发、白的刻子或杠，每组各计一次'], ['圈风刻', 1, '东风的刻子或杠'], ['门风刻', 1, '自己座位风的刻子或杠'], ['一般高', 1, '两组完全相同的顺子'], ['五门齐', 1, '万、条、筒、风、箭都有'],
+    ['箭刻', 1, '中、发、白的刻子或杠，每组各计一次'], ['圈风刻', 1, '本圈风的刻子或杠，如南风圈的南风'], ['门风刻', 1, '自己座位风的刻子或杠'], ['一般高', 1, '两组完全相同的顺子'], ['五门齐', 1, '万、条、筒、风、箭都有'],
     ['杠上开花', 1, '杠后补到的牌自摸'], ['抢杠胡', 1, '胡别人补杠的那张牌'], ['海底捞月', 1, '摸最后一张牌自摸'], ['河底捞鱼', 1, '牌摸完后，胡最后打出的牌'],
     ['碰碰胡', 2, '四组都是刻子或杠'], ['混一色', 2, '一门花色加字牌'], ['一条龙', 2, '同花色 123、456、789'], ['三色同顺', 2, '三门花色有相同数字的顺子'], ['三色同刻', 2, '三门花色有相同数字的刻子'],
     ['混全带幺', 2, '每组和将都带一、九或字牌，且有顺子'], ['三暗刻', 2, '三组自己摸成的刻子（含暗杠）'], ['全求人', 2, '四组全靠吃碰杠，单吊点炮胡'],
@@ -241,7 +241,7 @@ const MJ = (() => {
       const dr = K.filter(k => k > 30).length, wd = K.filter(k => k > 26 && k < 31).length;
       if (dr === 3) f.push('大三元'); else if (dr === 2 && sp.pair > 30) f.push('小三元'); else for (let i = 0; i < dr; i++) f.push('箭刻');
       if (wd === 4) f.push('大四喜'); else if (wd === 3 && sp.pair > 26 && sp.pair < 31) f.push('小四喜');
-      else { if (K.includes(27)) f.push('圈风刻'); if (o.wind != null && K.includes(27 + o.wind)) f.push('门风刻'); }
+      else { if (K.includes(27 + (o.pw || 0))) f.push('圈风刻'); if (o.wind != null && K.includes(27 + o.wind)) f.push('门风刻'); }
       if (K.length === 4) f.push('碰碰胡');
       if (hid === 4) f.push('四暗刻'); else if (hid === 3) f.push('三暗刻');
       if (kongs === 4) f.push('四杠'); else if (kongs === 3) f.push('三杠');
@@ -269,9 +269,9 @@ const MJ = (() => {
   }
 
   /* ---------- 牌局状态机 ---------- */
-  function create(seed, dealer) {
+  function create(seed, dealer, pw = 0) {        // pw：圈风 0 东 1 南 2 西 3 北
     const wall = shuffle(seed);
-    const g = { seed, dealer, wall, head: 0, tail: 0, left: 136, hands: [[], [], [], []], melds: [[], [], [], []], rivers: [[], [], [], []],
+    const g = { seed, dealer, pw, wall, head: 0, tail: 0, left: 136, hands: [[], [], [], []], melds: [[], [], [], []], rivers: [[], [], [], []],
       turn: dealer, phase: 'act', drawn: null, kong: false, last: null, claim: null, result: null, say: null, turns: 0 };
     for (let r = 0; r < 3; r++) for (let s = 0; s < 4; s++) for (let i = 0; i < 4; i++) take(g, (dealer + s) % 4);
     for (let s = 0; s < 4; s++) take(g, (dealer + s) % 4);
@@ -292,7 +292,7 @@ const MJ = (() => {
   function win(g, seat, tile, from, rob) {
     const zimo = from === null, quiet = !g.melds.some(m => m.length);
     if (!zimo) g.hands[seat].push(tile);
-    const r = score(counts(g.hands[seat]), g.melds[seat], { zimo, kong: zimo && g.kong, rob, last: !g.left && !rob, win: tile >> 2, wind: (seat - g.dealer + 4) % 4,
+    const r = score(counts(g.hands[seat]), g.melds[seat], { zimo, kong: zimo && g.kong, rob, last: !g.left && !rob, win: tile >> 2, wind: (seat - g.dealer + 4) % 4, pw: g.pw,
       tian: zimo && quiet && g.turns === 0, di: zimo && quiet && g.turns > 0 && g.turns < 4 });
     const deltas = [0, 0, 0, 0];
     for (let s = 0; s < 4; s++) if (s !== seat && (zimo || s === from)) { deltas[s] -= r.points; deltas[seat] += r.points; }
@@ -382,11 +382,11 @@ const MJ = (() => {
     } else { const said = g.say = { seat, t: 'gang' }; const id = ofKind(g.hands[seat], a.k, 1)[0]; openClaim(g, seat, id, true); g.say = g.say || said; }
     return g;
   }
-  function replay(seed, dealer, acts, n = acts.length) { const g = create(seed, dealer); for (let i = 0; i < n; i++) act(g, acts[i][0], acts[i][1]); return g; }
+  function replay(seed, dealer, pw, acts, n = acts.length) { const g = create(seed, dealer, pw); for (let i = 0; i < n; i++) act(g, acts[i][0], acts[i][1]); return g; }
 
   /* ---------- 电脑：只拿得到 view 里的公开信息和自己的手牌 ---------- */
   function view(g, me) {
-    return { me, dealer: g.dealer, hand: g.hands[me].slice(), melds: g.melds, rivers: g.rivers, left: g.left, last: g.last, turns: g.turns, drawn: g.turn === me ? g.drawn : null,
+    return { me, dealer: g.dealer, pw: g.pw, hand: g.hands[me].slice(), melds: g.melds, rivers: g.rivers, left: g.left, last: g.last, turns: g.turns, drawn: g.turn === me ? g.drawn : null,
       claim: g.phase === 'claim' ? { from: g.claim.from, tile: g.claim.tile, rob: g.claim.rob } : null, options: legal(g, me) };
   }
   function unseen(v) {
@@ -430,9 +430,9 @@ const MJ = (() => {
       const k = o.k, edge = k > 26 ? 3 : Math.abs(k % 9 - 4) * .5;
       o.score = -40 * o.s + edge * .3 - (c[k] > 1 ? .5 : 0);
       if (o.s === min) { c[k]--; const a = accepts(c, m, u); c[k]++; o.total = a.total; o.list = a.list; o.score += a.total * (o.s === 0 ? 4 : o.s === 1 ? 1.5 : .7);
-        if (level > 1 && o.s === 0 && !melds.some(m => m.tiles.length < 3)) { c[k]--; for (const [w, n] of a.list) if (n) { c[w]++; o.score += n * 1.5 * Math.min(4, score(c, melds, { win: w, wind: (v.me - v.dealer + 4) % 4 }).fan - 1); c[w]--; } c[k]++; } }
+        if (level > 1 && o.s === 0 && !melds.some(m => m.tiles.length < 3)) { c[k]--; for (const [w, n] of a.list) if (n) { c[w]++; o.score += n * 1.5 * Math.min(4, score(c, melds, { win: w, pw: v.pw, wind: (v.me - v.dealer + 4) % 4 }).fan - 1); c[w]--; } c[k]++; } }
       if (level > 1) {
-        if (c[k] > 1 && (k > 30 || k === 27 || k === 27 + (v.me - v.dealer + 4) % 4)) o.score -= 5;      // 能加番的字牌对子先留着
+        if (c[k] > 1 && (k > 30 || k === 27 + v.pw || k === 27 + (v.me - v.dealer + 4) % 4)) o.score -= 5;      // 能加番的字牌对子先留着
         if (fn >= 10 && (k > 26 || (k / 9 | 0) === fs)) o.score -= 7 * (fn - 8);
         o.danger = danger(v, u, k); o.score -= o.danger * (o.s === 0 ? 12 : o.s === 1 ? 30 : 60);
       }
@@ -501,7 +501,7 @@ const MJ = (() => {
 const $ = id => document.getElementById(id), stage = $('stage');
 const NAMES = ['你', '老陈', '阿珍', '小马'], POS = ['', '下家', '对家', '上家'], WIND = '东南西北';
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('mj_' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('mj_' + k, JSON.stringify(v)); } catch {} } };
-const opt = Object.assign({ lv: 1, hint: true, sound: true, voice: true, speed: 0 }, store.get('opt', {}));
+const opt = Object.assign({ lv: 1, hint: true, sound: true, voice: true, speed: 0, len: 2 }, store.get('opt', {}));
 
 /* ================= 牌面：全部用代码画在一张贴图上 ================= */
 const CW = 224, CH = 304, COLS = 9, ROWS = 4, atlas = document.createElement('canvas');
@@ -592,14 +592,6 @@ function tileGeo(k) {                             // 圆角牌：一张牌一次
 const geos = Array.from({ length: 34 }, (_, k) => tileGeo(k));
 const tiles = Array.from({ length: 136 }, (_, id) => { const m = new T3.Mesh(geos[id >> 2], mat); m.castShadow = m.receiveShadow = true; m.userData = { id }; scene.add(m); return m; });
 
-/* 最后打出的牌：金框加箭头，直接挂在那张牌上，跟着它一起飞 */
-const flag = new T3.Group();
-{
-  const gold = new T3.MeshBasicMaterial({ color: '#ffc233' }), t = .1;
-  for (const [x, y, w, h] of [[0, H / 2, W + t, t], [0, -H / 2, W + t, t], [W / 2, 0, t, H], [-W / 2, 0, t, H]]) { const m = new T3.Mesh(new T3.BoxGeometry(w, h, .08), gold); m.position.set(x, y, D / 2); flag.add(m); }
-  const a = new T3.Mesh(new T3.ConeGeometry(.3, .62, 4), new T3.MeshPhongMaterial({ color: '#ffc233', emissive: '#7a4a00' })); a.rotation.x = -Math.PI / 2; a.position.z = D / 2 + .75; a.castShadow = true; flag.add(a);
-}
-function mark(g) { const id = g.last ? g.last.id : -1; flag.removeFromParent(); if (id >= 0 && !tiles[id].userData.to?.near) tiles[id].add(flag); }
 /* 桌面 */
 const TX = 15.4, TZ = 9.3;
 {
@@ -624,7 +616,7 @@ function paintCenter(g) {
   const x = cc.getContext('2d'); x.fillStyle = '#1c0a0e'; x.fillRect(0, 0, 1024, 320); x.textAlign = 'center'; x.textBaseline = 'middle';
   const seats = [[512, 288, 0], [972, 160, -Math.PI / 2], [512, 32, Math.PI], [52, 160, Math.PI / 2]];
   seats.forEach(([a, b, r], s) => { const on = g.phase !== 'over' && (g.phase === 'claim' ? g.claim.from : g.turn) === s; x.save(); x.translate(a, b); x.rotate(r); x.fillStyle = on ? '#e84337' : '#43202a'; const w = s % 2 ? 130 : 400; x.beginPath(); x.roundRect(-w, -30, w * 2, 60, 12); x.fill(); x.fillStyle = on ? '#fff' : '#e2c3b4'; x.font = '900 48px ' + SER; x.fillText(WIND[(s - g.dealer + 4) % 4], 0, 3); x.restore(); });
-  x.fillStyle = '#f6eedb'; x.font = '900 74px ' + SER; x.fillText('东' + '一二三四'[M.round] + '局', 330, 163);
+  x.fillStyle = '#f6eedb'; x.font = '900 74px ' + SER; x.fillText(rname(M.round), 330, 163);
   x.font = '900 104px ' + SER; x.fillText(g.left, 690, 160); x.font = '700 38px ' + SER; x.fillStyle = '#e2c3b4'; x.fillText('余牌', 826, 165); ctex.needsUpdate = true;
 }
 
@@ -677,7 +669,7 @@ function place(g, o = {}) {
     u.from = { p: m.position.clone(), q: m.quaternion.clone(), s: m.scale.x }; u.dur = (far < 1.2 ? 130 : 300) * sp; u.lift = far > 1.2 ? Math.min(1.6, far * .14) : 0;
     u.t0 = now + (g.drawn === id && far > 2 ? 230 * sp : 0); moving = true;
   });
-  mark(g); paintCenter(g); dirty = true;
+  paintCenter(g); dirty = true;
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -718,6 +710,7 @@ function chime(ns) { if (!opt.sound || !ac) return; ns.forEach((f, i) => { const
 function speak(t, s) { if (!opt.voice || !window.speechSynthesis) return; try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-CN'; u.rate = 1.25; u.pitch = [1, .8, 1.35, 1.1][s]; const v = speechSynthesis.getVoices().find(v => /^zh[-_](CN|Hans)|cmn/i.test(v.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch {} }
 
 /* ================= 对局 ================= */
+const pw = r => (r >> 2) % 4, rname = r => WIND[pw(r)] + '一二三四'[r % 4] + '局', CN = n => ['', '一', '两', '三', '四'][n] || n;
 const DEAL0 = () => (Math.random() * 2 ** 31) | 0;
 let M = { lv: opt.lv, scores: [1000, 1000, 1000, 1000], round: 0, dealer: 0, first: 0, seed: 77, acts: [] };
 let cur = MJ.create(77, 0), mode = 'home', timer = 0, rp = null, advice = null;
@@ -726,8 +719,8 @@ const wait = (f, ms) => { clearTimeout(timer); timer = setTimeout(f, ms * (opt.s
 const next = ms => wait(step, ms + (cur.phase === 'act' && cur.turn ? [1200 + Math.random() * 2800, 400 + Math.random() * 900, 0][opt.speed] : 0));
 const saveM = () => store.set('match', M);
 
-function newMatch() { const d = Math.random() * 4 | 0; M = { lv: opt.lv, scores: [1000, 1000, 1000, 1000], round: 0, dealer: d, seed: DEAL0(), acts: [], done: false }; begin(); }
-function begin() { cur = MJ.replay(M.seed, M.dealer, M.acts); mode = 'play'; sel = null; closeAll(); refresh(!M.acts.length); if (!M.acts.length) { clack(.6, 900); saveM(); } next(500); }
+function newMatch() { const d = Math.random() * 4 | 0; M = { lv: opt.lv, len: opt.len, scores: [1000, 1000, 1000, 1000], round: 0, dealer: d, seed: DEAL0(), acts: [], done: false }; begin(); }
+function begin() { cur = MJ.replay(M.seed, M.dealer, pw(M.round), M.acts); mode = 'play'; sel = null; closeAll(); refresh(!M.acts.length); if (!M.acts.length) { clack(.6, 900); saveM(); } next(500); }
 function doAct(s, a) {
   MJ.act(cur, s, a); M.acts.push([s, a]); saveM(); announce(cur.say); sel = null; refresh();
   next(cur.phase === 'over' ? 1300 : a.t === 'da' ? 620 : a.t === 'pass' ? 120 : 850);
@@ -810,29 +803,29 @@ function finish() {
   hud(); showResult();
 }
 function showResult() {
-  const r = cur.result, keep = r.type === 'draw' || r.winner === M.dealer, end = !keep && M.round === 3;
+  const r = cur.result, keep = r.type === 'draw' || r.winner === M.dealer, last = !keep && M.round % 4 === 3, end = last && (M.round + 1) / 4 >= (M.len || 1);
   let h = `<h2>${r.type === 'draw' ? '流局' : `${NAMES[r.winner]}${r.type === 'zimo' ? '自摸' : '胡了'}`}</h2>`;
   if (r.type !== 'draw') {
     const hand = cur.hands[r.winner].filter(i => i !== r.tile).sort((a, b) => a - b);
     h += `<div class="tiles">${hand.map(i => img(i >> 2)).join('')}<s></s>${img(r.tile >> 2)}${cur.melds[r.winner].map(m => '<s></s>' + m.tiles.map(i => img(i >> 2)).join('')).join('')}</div><div class="fan">${r.fans.map(f => `<span>${f[0]} <b>${f[1]}</b> 番</span>`).join('')}<span>合计 <b>${r.fan}</b> 番${r.raw > 8 ? '（封顶）' : ''}，${r.type === 'zimo' ? '每家付' : NAMES[r.from] + '点炮，付'} <b>${r.points}</b> 分</span></div>`;
   } else h += '<p>牌摸完了，没有人胡。庄家连庄。</p>';
   h += `<div class="pts">${M.scores.map((s, i) => `<div>${NAMES[i]}<strong>${s}</strong><em class="${r.deltas[i] < 0 ? 'dn' : 'up'}">${r.deltas[i] > 0 ? '+' : ''}${r.deltas[i]}</em></div>`).join('')}</div>`;
-  h += `<div class="row"><button class="btn main" id="nextB">${end ? '看总成绩' : keep ? '下一局（连庄）' : '下一局'}</button><button class="btn" id="lookB">看牌桌</button><button class="btn" id="reB">回放本局</button></div>`;
+  h += `<div class="row"><button class="btn main" id="nextB">${end ? '看总成绩' : keep ? '下一局（连庄）' : last ? `进入${WIND[pw(M.round + 1)]}风圈` : '下一局'}</button><button class="btn" id="lookB">看牌桌</button><button class="btn" id="reB">回放本局</button></div>`;
   sheet(h, { nextB: () => {
-    if (end) return total(); if (!keep) { M.round++; M.dealer = (M.dealer + 1) % 4; }
-    M.seed = DEAL0(); M.acts = []; M.done = false; begin(); },
+    if (end) return total(); nextHand(keep); },
     lookB: () => { $('sheet').hidden = true; const b = document.createElement('button'); b.textContent = '返回结算'; b.onclick = () => { b.remove(); showResult(); }; $('acts').replaceChildren(b); },
     reB: () => openReplay({ lv: M.lv, round: M.round, dealer: M.dealer, seed: M.seed, acts: M.acts, scores: M.before }, 'result') });
 }
+function nextHand(keep) { if (!keep) { M.round++; M.dealer = (M.dealer + 1) % 4; } M.seed = DEAL0(); M.acts = []; M.done = false; begin(); }
 function total() {
-  const o = [0, 1, 2, 3].sort((a, b) => M.scores[b] - M.scores[a]); store.set('match', null);
-  sheet(`<h2>你是第 ${o.indexOf(0) + 1} 名</h2><p>东风一圈打完，每人从 1000 分起。</p><div class="pts">${o.map((s, i) => `<div>第 ${i + 1} 名 ${NAMES[s]}<strong>${M.scores[s]}</strong><em class="${M.scores[s] < 1000 ? 'dn' : 'up'}">${M.scores[s] >= 1000 ? '+' : ''}${M.scores[s] - 1000}</em></div>`).join('')}</div><div class="row"><button class="btn main" id="againB">再来一圈</button><button class="btn" id="homeB">回首页</button></div>`, { againB: newMatch, homeB: goHome });
+  const o = [0, 1, 2, 3].sort((a, b) => M.scores[b] - M.scores[a]); const n = (M.round + 1) / 4;
+  sheet(`<h2>你是第 ${o.indexOf(0) + 1} 名</h2><p>${CN(n)}圈打完了。可以带着现在的分数再打一圈，也可以重新开局。</p><div class="pts">${o.map((s, i) => `<div>第 ${i + 1} 名 ${NAMES[s]}<strong>${M.scores[s]}</strong><em class="${M.scores[s] < 1000 ? 'dn' : 'up'}">${M.scores[s] >= 1000 ? '+' : ''}${M.scores[s] - 1000}</em></div>`).join('')}</div><div class="row"><button class="btn main" id="moreB">再打一圈（${WIND[pw(M.round + 1)]}风圈）</button><button class="btn" id="againB">重新开局</button><button class="btn" id="homeB">回首页</button></div>`, { moreB: () => { M.len = n + 1; nextHand(false); }, againB: newMatch, homeB: () => { store.set('match', null); goHome(); } });
 }
 function goHome() { clearTimeout(timer); mode = 'home'; sel = null; const m = store.get('match', null); $('sheet').hidden = true; $('home').hidden = false; $('resumeB').hidden = !m; refresh(); }
 const seg = (id, vals, v) => `<div class="seg" id="${id}">${vals.map((t, i) => `<button data-v="${i}" aria-pressed="${+v === i}">${t}</button>`).join('')}</div>`;
 function menu() {
   sheet(`<h2>菜单</h2><div class="sets">${[['hint', '出牌提示'], ['sound', '音效'], ['voice', '中文报牌']].map(([k, t]) => `<div class="set">${t}${seg('o_' + k, ['关', '开'], opt[k])}</div>`).join('')}<div class="set">电脑节奏${seg('o_speed', ['慢', '中', '快'], opt.speed)}</div></div>
-  <p>本圈电脑难度：${['初级', '中级', '高级'][M.lv]}。要换难度，请回首页重新开局。</p><div class="row"><button class="btn main" id="backB">继续打牌</button><button class="btn" id="mRule">规则</button><button class="btn" id="mFan">番种表</button>${document.fullscreenEnabled ? '<button class="btn" id="fullB">全屏</button>' : ''}<button class="btn" id="quitB">回首页</button></div>`,
+  <p>电脑难度：${['初级', '中级', '高级'][M.lv]}，共打${CN(M.len || 1)}圈。要更改，请回首页重新开局。</p><div class="row"><button class="btn main" id="backB">继续打牌</button><button class="btn" id="mRule">规则</button><button class="btn" id="mFan">番种表</button>${document.fullscreenEnabled ? '<button class="btn" id="fullB">全屏</button>' : ''}<button class="btn" id="quitB">回首页</button></div>`,
     { backB: resumePlay, mRule: () => rules(menu), mFan: () => fans(menu), quitB: goHome });
   $('o_speed').onclick = e => { const b = e.target.closest('button'); if (b) { opt.speed = +b.dataset.v; store.set('opt', opt); menu(); } };
   for (const k of ['hint', 'sound', 'voice']) $('o_' + k).onclick = e => { const b = e.target.closest('button'); if (!b) return; opt[k] = b.dataset.v === '1'; store.set('opt', opt); menu(); };
@@ -842,7 +835,7 @@ function menu() {
 function resumePlay() { $('sheet').hidden = true; refresh(); next(300); }
 function rules(back) {
   sheet(`<h2>规则</h2><p>用 136 张牌，没有花牌和癞子。凑成四组加一对就能胡，平胡也可以胡。</p><p><b>吃碰杠：</b>只能吃上家；碰和杠不限哪家。摸牌后才能暗杠或补杠，补杠时别人可以抢杠胡。杠不单独算分。</p><p><b>付分：</b>点炮的人一家付，自摸三家都付。一人打出的牌有几家能胡时，只算最先轮到的那家。1 番 2 分，每多 1 番翻倍，8 番封顶 256 分。</p>
-  <p><b>番种：</b>共 ${MJ.FANS.length} 种，1 到 7 番的可以叠加。有 8 番的牌型时，直接按封顶算。</p><p><b>坐庄：</b>庄家胡牌或流局就连庄，否则轮到下家；四人都坐过庄，这一圈结束。</p>
+  <p><b>番种：</b>共 ${MJ.FANS.length} 种，1 到 7 番的可以叠加。有 8 番的牌型时，直接按封顶算。</p><p><b>坐庄：</b>庄家胡牌或流局就连庄，否则轮到下家；四人都坐过庄，这一圈结束，圈风按东、南、西、北换。开局时可选打一、二或四圈，打完还能接着加圈。</p>
   <p><b>操作：</b>点一下选牌，再点一下打出。绿色“荐”是建议打的牌，“听”表示打出后就听牌。</p><p><b>电脑：</b>只看自己的手牌和桌上公开的牌。</p><div class="row"><button class="btn main" id="okB">知道了</button><button class="btn" id="fanB">番种表</button></div>`, { okB: () => back ? back() : $('sheet').hidden = true, fanB: () => fans(() => rules(back)) });
 }
 function fans(back) {
@@ -850,18 +843,18 @@ function fans(back) {
 }
 function logs() {
   const L = store.get('log', []);
-  sheet(`<h2>牌局回放</h2>${L.length ? '<p>最近 30 局，存在这台设备的浏览器里。</p>' : '<p>还没有记录。打完一局后，这里会自动出现。</p>'}<div class="log">${L.map((g, i) => { const d = new Date(g.at); return `<button data-i="${i}"><span>${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}　东${'一二三四'[g.round]}局　${g.res.w < 0 ? '流局' : NAMES[g.res.w] + (g.res.t === 'zimo' ? '自摸' : '胡') + ' ' + g.res.f}</span><b class="${g.res.d < 0 ? 'dn' : 'up'}">${g.res.d > 0 ? '+' : ''}${g.res.d}</b></button>`; }).join('')}</div><div class="row"><button class="btn main" id="okB">返回</button></div>`, { okB: () => $('sheet').hidden = true });
+  sheet(`<h2>牌局回放</h2>${L.length ? '<p>最近 30 局，存在这台设备的浏览器里。</p>' : '<p>还没有记录。打完一局后，这里会自动出现。</p>'}<div class="log">${L.map((g, i) => { const d = new Date(g.at); return `<button data-i="${i}"><span>${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}　${rname(g.round)}　${g.res.w < 0 ? '流局' : NAMES[g.res.w] + (g.res.t === 'zimo' ? '自摸' : '胡') + ' ' + g.res.f}</span><b class="${g.res.d < 0 ? 'dn' : 'up'}">${g.res.d > 0 ? '+' : ''}${g.res.d}</b></button>`; }).join('')}</div><div class="row"><button class="btn main" id="okB">返回</button></div>`, { okB: () => $('sheet').hidden = true });
   $('card').querySelectorAll('.log button').forEach(b => b.onclick = () => openReplay(L[b.dataset.i], 'home'));
 }
 
 /* ================= 回放 ================= */
 function openReplay(rec, from) {
-  clearTimeout(timer); const pts = [0]; const g = MJ.create(rec.seed, rec.dealer);
+  clearTimeout(timer); const pts = [0]; const g = MJ.create(rec.seed, rec.dealer, pw(rec.round));
   rec.acts.forEach(([s, a], i) => { const n = g.left, p = g.phase; MJ.act(g, s, a); if (a.t !== 'pass' || g.left !== n || g.say || g.phase === 'over') pts.push(i + 1); });
   rp = { rec, from, pts, i: 0, open: true, play: false, scores: rec.scores, round: M.round }; M.round = rec.round; mode = 'rep'; closeAll(); $('rPos').max = pts.length - 1; $('rOpen').textContent = '盖牌'; seek(0, true);
 }
 function seek(i, snap) {
-  i = Math.max(0, Math.min(rp.pts.length - 1, i)); const fwd = i === rp.i + 1; rp.i = i; cur = MJ.replay(rp.rec.seed, rp.rec.dealer, rp.rec.acts, rp.pts[i]);
+  i = Math.max(0, Math.min(rp.pts.length - 1, i)); const fwd = i === rp.i + 1; rp.i = i; cur = MJ.replay(rp.rec.seed, rp.rec.dealer, pw(rp.rec.round), rp.rec.acts, rp.pts[i]);
   $('rPos').value = i; if (fwd) announce(cur.say); refresh(snap);
   if (rp.play) { if (i === rp.pts.length - 1) { rp.play = false; } else wait(() => mode === 'rep' && rp.play && seek(rp.i + 1), 900); }
   $('rPlay').textContent = rp.play ? '暂停' : '播放';
@@ -870,10 +863,11 @@ const stopSeek = i => { rp.play = false; clearTimeout(timer); seek(i); };
 $('rPrev').onclick = () => stopSeek(rp.i - 1); $('rNext').onclick = () => stopSeek(rp.i + 1); $('rPos').oninput = e => stopSeek(+e.target.value);
 $('rPlay').onclick = () => { unlock(); rp.play = !rp.play; clearTimeout(timer); seek(rp.play ? rp.i === rp.pts.length - 1 ? 0 : rp.i + 1 : rp.i); };
 $('rOpen').onclick = () => { rp.open = !rp.open; $('rOpen').textContent = rp.open ? '盖牌' : '明牌'; refresh(); };
-$('rExit').onclick = () => { clearTimeout(timer); M.round = rp.round; if (rp.from === 'result') { cur = MJ.replay(M.seed, M.dealer, M.acts); mode = 'play'; refresh(true); showResult(); } else { goHome(); logs(); } };
+$('rExit').onclick = () => { clearTimeout(timer); M.round = rp.round; if (rp.from === 'result') { cur = MJ.replay(M.seed, M.dealer, pw(M.round), M.acts); mode = 'play'; refresh(true); showResult(); } else { goHome(); logs(); } };
 
 /* ================= 启动 ================= */
-const lvs = () => $('lvSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === opt.lv));
+const lvs = () => [['lvSeg', 'lv'], ['lenSeg', 'len']].forEach(([id, k]) => $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === opt[k])));
+$('lenSeg').onclick = e => { const b = e.target.closest('button'); if (b) { opt.len = +b.dataset.v; store.set('opt', opt); lvs(); } };
 $('lvSeg').onclick = e => { const b = e.target.closest('button'); if (b) { opt.lv = +b.dataset.v; store.set('opt', opt); lvs(); } }; lvs();
 $('startB').onclick = () => { unlock(); newMatch(); };
 $('resumeB').onclick = () => { unlock(); const m = store.get('match', null); if (!m) return newMatch(); M = m; try { begin(); } catch { newMatch(); } };
