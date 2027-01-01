@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>魔方入门 3D 教程</title>
+<meta name="description" content="Interactive 3D Rubik's Cube tutorial for complete beginners, in Chinese and English. Learn the basics and move letters, then layer by layer, then CFOP. Enter your own scrambled 3×3 by video, live camera, photo or tapping colours, and follow a step-by-step solution that checks each move. Pink stage, large turning cube. Also: speedcubing trainer, cube solver, 魔方还原教程.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="fonts/rubik.css">
+<style>
+:root{color-scheme:light dark;--stage:light-dark(#ff9db5,#5b2142);--floor:light-dark(#f57f9d,#45162f);--bg:light-dark(#fff,#1d0d17);--soft:light-dark(#ffe9ee,#331828);--ink:light-dark(#33091f,#ffeaf0);--mute:light-dark(#7a4a60,#d3a3b6);--line:light-dark(#f3c3cf,#55293f);--btn:light-dark(#33091f,#ffc2d1);--on:light-dark(#fff,#33091f);--hot:light-dark(#c4005c,#ff6fa8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Rubik,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h2{font-size:clamp(26px,3.4vw,36px);line-height:1.15;font-weight:800;text-wrap:balance}h3{font-size:18px;line-height:1.35}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;border:0;border-radius:12px;padding:8px 16px;background:var(--soft);font-weight:500}
+button.main{background:var(--btn);color:var(--on);font-weight:700}button:disabled{opacity:.4;cursor:default}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap;padding:8px max(16px,2vw);background:var(--stage)}
+header h1{font-size:20px;font-weight:800;margin-right:auto}
+nav{display:flex;gap:4px}nav button{background:none;padding:8px 12px}nav [aria-current=page]{background:var(--btn);color:var(--on)}
+#lang{background:none;text-decoration:underline;text-underline-offset:4px;padding:8px}
+@media(max-width:899px){header h1{order:0}#lang{order:1}nav{order:2;width:100%}nav button{flex:1;padding:8px 4px}}
+main{display:grid}
+#stage{position:sticky;top:0;z-index:2;height:clamp(330px,52dvh,470px);background:linear-gradient(var(--stage) 62%,var(--floor) 62%);display:flex;flex-direction:column;overflow:hidden}
+#stage.tall{height:clamp(420px,64dvh,560px)}@media(min-width:900px){#stage.tall{height:auto}}label{display:flex;gap:12px;align-items:center}label{white-space:nowrap}
+#view{flex:1;position:relative;min-height:0;touch-action:none;cursor:grab}#view canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+#view p{position:absolute;inset:auto 16px 8px;text-align:center;font-size:14px;pointer-events:none}
+#cam{position:absolute;right:12px;top:8px;background:color-mix(in srgb,var(--bg) 70%,transparent);font-size:14px;padding:4px 12px}
+#bar{padding:0 12px 10px;display:grid;gap:8px}
+#cap{display:flex;gap:12px;align-items:center;min-height:48px;justify-content:center}#cap b{font-size:38px;line-height:1;font-weight:800;min-width:1.4em;text-align:right}#cap span{font-size:15px;line-height:1.35;max-width:22em}
+#cap.bad{color:light-dark(#8a0030,#ffd0d9)}#cap.bad b{font-size:20px}
+#chips{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;justify-content:safe center}#chips button{flex:none;min-width:40px;min-height:34px;padding:2px 8px;background:color-mix(in srgb,var(--bg) 45%,transparent);border-radius:8px;font-weight:700}
+#chips .past{opacity:.5}#chips .now{background:var(--btn);color:var(--on)}
+#ctl{display:flex;gap:8px;justify-content:center}#ctl button{background:var(--bg);padding:8px 12px;flex:0 1 auto;white-space:nowrap}#ctl .main{background:var(--btn);flex:0 1 150px}
+#keys{display:grid;grid-template-columns:repeat(6,minmax(0,64px));gap:4px;justify-content:center}#keys button{padding:0;min-height:38px;background:var(--bg);font-weight:700}
+#panel{padding:24px max(16px,2.4vw) 64px;display:flex;flex-direction:column;gap:18px}#panel>*{flex:none}
+@media(min-width:900px){body{display:flex;flex-direction:column}main{flex:1;min-height:0;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}#stage{position:relative;height:auto}#panel{overflow-y:auto;padding-top:36px}}
+@media(max-width:899px){.shooting #stage{display:none}}
+@media(max-height:560px) and (max-width:899px){#stage{position:relative}}
+</style>
+<header><h1 data-t="brand">魔方入门</h1><nav id="nav"></nav><button id="lang">English</button></header>
+<main>
+<section id="stage" aria-label="3D cube">
+  <div id="view"><button id="cam"></button><p id="hint"></p></div>
+  <div id="bar"><div id="cap" aria-live="polite"></div><div id="chips"></div><div id="keys"></div><div id="ctl"></div></div>
+</section>
+<style>
+#panel p{max-width:38em}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mute{color:var(--mute);font-size:14px}
+.list{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}.list button{flex:none;font-size:14px;padding:6px 12px}
+.list [aria-current]{background:var(--btn);color:var(--on)}.list .ok::after{content:" ✓"}
+.opts{display:grid;gap:8px}.opts button{text-align:left;display:grid;gap:2px;padding:12px 16px}.opts button[aria-pressed=true]{background:var(--btn);color:var(--on)}.opts small{font-size:14px;font-weight:400;opacity:.85;line-height:1.5}.opts code{font:700 17px/1.4 Rubik,sans-serif;overflow-wrap:break-word}
+.lv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.lv button{text-align:left;padding:10px 12px;display:grid;align-content:start;line-height:1.3}.lv small{font-weight:400;font-size:13px;opacity:.85;margin-top:4px}.lv [aria-pressed=true]{background:var(--btn);color:var(--on)}
+.mv{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.mv button{padding:0;font-weight:700;font-size:18px}
+.net{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;max-width:420px}.net button{padding:6px 4px;display:grid;gap:4px;justify-items:center;font-size:13px;min-height:0}.net [aria-pressed=true]{background:var(--btn);color:var(--on)}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;width:100%;max-width:42px;aspect-ratio:1;background:#16060e;padding:2px;border-radius:4px}.mini i{border-radius:2px}
+.edit{display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr);gap:16px;max-width:420px}
+.face{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;background:#16060e;padding:7px;border-radius:14px;aspect-ratio:1;width:100%}.face button,.face i{min-height:0;padding:0;border-radius:8px;display:block}.face button:disabled{opacity:1}.face .bad{box-shadow:0 0 0 4px #ff2e88}
+.pal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}.pal button{padding:0;min-height:48px;border:2px solid var(--line);color:#1b0710;font-weight:700;font-size:15px}.pal [aria-pressed=true]{outline:4px solid var(--hot);outline-offset:1px}
+.shot{position:relative;width:100%;max-width:360px;aspect-ratio:1;border-radius:16px;overflow:hidden;background:#16060e;touch-action:none}.shot canvas,.shot video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.shot .mir{transform:scaleX(-1)}
+.grid{position:absolute;inset:14%;display:grid;grid-template-columns:repeat(3,1fr);pointer-events:none;border:3px solid #fff;border-radius:10px;box-shadow:0 0 0 400px #16060e66}.grid i{border:1px solid #fffc;display:grid;place-items:center}.grid i::after{content:"";width:34%;aspect-ratio:1;border-radius:50%;background:var(--c,transparent);border:2px solid #fff;box-shadow:0 0 0 1px #0008}
+input[type=range]{width:100%;max-width:360px;height:44px;accent-color:var(--hot)}
+.note{background:var(--soft);border-radius:14px;padding:12px 16px;display:grid;gap:8px}.note.good{background:var(--btn);color:var(--on)}.note.good button{background:var(--bg);color:var(--ink)}
+.prog{display:flex;gap:3px}.prog button{flex:1;min-height:24px;padding:0;background:none;display:grid;align-items:center}.prog button::after{content:"";height:8px;border-radius:4px;background:var(--line)}.prog .was::after{background:var(--ink)}.prog .now::after{background:var(--hot)}
+.cmp{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;align-items:center}
+</style>
+<section id="panel"></section>
+</main>
+<input type="file" id="file" accept="image/*" hidden><input type="file" id="vfile" accept="video/*" hidden>
+<script src="three.min.js"></script>
+<script src="engine.js"></script><script src="content.js"></script><script src="stage.js"></script><script src="vision.js"></script><script src="app.js"></script>
+</body></html>
